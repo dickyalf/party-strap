@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ArrowRight, Clock, Package, Scale, Search, Send, Sparkles, Weight } from "lucide-react";
-import { recordV2CraftAndNotify } from "@/app/actions/crafting-v2";
+import { recordV2CraftResult } from "@/app/actions/crafting-v2";
+import { friendlyError, unwrap } from "@/lib/action-result";
 import { recordCraftAndNotify } from "@/app/actions/crafting";
 import { CRAFT_TIME_SECONDS } from "@/lib/constants";
 import { Card, TileCard } from "../ui/card";
@@ -11,7 +13,9 @@ import { Input } from "../ui/input";
 import { Thumb } from "../kit/thumb";
 import { PickerGrid, PickerTile } from "../kit/picker";
 import { QtyStepper } from "../kit/stepper";
-import { EmptyState, FieldLabel, InlineError, Receipt } from "../kit/states";
+import { EmptyState, FieldLabel, InlineError } from "../kit/states";
+import { Receipt } from "../kit/receipt";
+import { isAlreadySentError, useSubmissionId } from "../kit/submission-id";
 import { PhotoField } from "../kit/photo-field";
 import { StockInput, StockModeSelect, manualRemaining, type StockMode } from "../kit/manual-stock";
 import { formatDuration } from "./calculator";
@@ -50,6 +54,8 @@ export default function CraftFlow({
   const [stocks, setStocks] = useState<Record<string, number | "">>({});
   const [photoUrl, setPhotoUrl] = useState("");
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const sid = useSubmissionId();
   const [error, setError] = useState("");
   const [sentMessage, setSentMessage] = useState<string | null>(null);
 
@@ -95,7 +101,6 @@ export default function CraftFlow({
     setKeterangan("");
     setStocks({});
     setPhotoUrl("");
-    setSentMessage(null);
     setError("");
   }
 
@@ -117,12 +122,17 @@ export default function CraftFlow({
               mode: stockMode,
               stocks: Object.fromEntries(Object.entries(stocks).map(([k, v]) => [k, v === "" ? 0 : v])),
             })
-          : await recordV2CraftAndNotify(common);
+          : unwrap(await recordV2CraftResult({ ...common, submissionId: sid.get() }));
         setSentMessage(result.message);
+        sid.renew();
+        setCraftCount(1);
         setKeterangan("");
+        setStocks({});
         setPhotoUrl("");
+        router.refresh(); // fresh stock numbers for the other tabs
       } catch (err: any) {
-        setError(err?.message || "Gagal mencatat & mengirim webhook.");
+        if (isAlreadySentError(err)) sid.renew();
+        setError(friendlyError(err, "Gagal mencatat & mengirim webhook. Cek isian lalu coba lagi — kalau tetap gagal, kabari admin."));
       }
     });
   }
@@ -149,6 +159,7 @@ export default function CraftFlow({
       </Card>
 
       <div className="space-y-4 lg:col-span-3">
+        <Receipt message={sentMessage} onDismiss={() => setSentMessage(null)} />
         {!selected ? (
           <EmptyState>Pilih barang di sebelah kiri.</EmptyState>
         ) : (
@@ -265,7 +276,6 @@ export default function CraftFlow({
                 )}
               </div>
               <InlineError>{error}</InlineError>
-              <Receipt message={sentMessage} />
             </Card>
           </div>
         )}

@@ -58,14 +58,14 @@ const GROUP_TITLE: Record<Cmd["group"], string> = { registry: "Registry Senjata"
 const KEYWORDS: [string, string][] = [
   ["/v2/jualan/registry", "senjata serial sn pemilik registry gun"],
   ["/vest-terjual", "vest biru drug anak mingguan gratis"],
-  ["/jualan/laporan", "penjualan report harian omzet"],
-  ["/jualan/jual", "jual pembeli sell"],
+  ["/jualan?tab=laporan", "penjualan report harian omzet"],
+  ["/jualan?tab=jual", "jual pembeli sell"],
   ["/v2/stok", "stock persediaan barang bahan habis menipis"],
-  ["/crafting/craft", "craft resep buat bikin"],
-  ["/crafting/deposit", "bahan masuk simpan"],
-  ["/crafting/withdraw", "bahan keluar ambil"],
-  ["/loker8/deposit", "masuk simpan barang"],
-  ["/loker8/withdraw", "keluar ambil dibeli"],
+  ["/crafting?tab=craft", "craft resep buat bikin"],
+  ["/crafting?tab=deposit", "bahan masuk simpan"],
+  ["/crafting?tab=withdraw", "bahan keluar ambil"],
+  ["/loker8?tab=deposit", "masuk simpan barang"],
+  ["/loker8?tab=withdraw", "keluar ambil dibeli"],
   ["riwayat", "history log aktivitas catatan"],
   ["/admin/roles", "role pengguna user akses approve"],
   ["/admin/nama-ganda", "duplikat merge gabung rename nama"],
@@ -79,11 +79,11 @@ const ICONS: [string, React.ComponentType<{ className?: string }>][] = [
   ["vest-terjual", ShieldCheck],
   ["/v2/stok", Boxes],
   ["riwayat", History],
-  ["/deposit", PackagePlus],
-  ["/withdraw", PackageMinus],
-  ["/crafting/craft", Hammer],
+  ["tab=deposit", PackagePlus],
+  ["tab=withdraw", PackageMinus],
+  ["tab=craft", Hammer],
   ["/crafting", Hammer],
-  ["/jualan/laporan", FileBarChart],
+  ["/jualan?tab=laporan", FileBarChart],
   ["/jualan", ShoppingBag],
   ["/admin/roles", Users],
   ["/admin/nama-ganda", Users],
@@ -200,6 +200,10 @@ export default function CommandPalette({ navArgs, canSearchRegistry }: { navArgs
       if (entry.type === "link") {
         const Icon = entry.icon ?? iconFor(entry.href);
         out.push({ id: `p:${entry.href}`, group: "halaman", label: entry.label, keywords: keywordsFor(entry.href), icon: <Icon className="h-4 w-4" />, run: () => go(entry.href) });
+        for (const tab of entry.tabs ?? []) {
+          const TabIcon = iconFor(tab.href);
+          out.push({ id: `p:${tab.href}`, group: "halaman", label: `${entry.label} · ${tab.label}`, keywords: `${tab.label} ${keywordsFor(tab.href)}`, icon: <TabIcon className="h-4 w-4" />, run: () => go(tab.href) });
+        }
       } else {
         for (const it of entry.items) {
           const Icon = iconFor(it.href);

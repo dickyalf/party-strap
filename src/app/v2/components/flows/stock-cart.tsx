@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { ArrowDown, ArrowRight, Package, Search, Send, ShoppingCart, Trash2 } from "lucide-react";
 import { Card } from "../ui/card";
 import { Button } from "../ui/button";
@@ -8,8 +9,12 @@ import { Input } from "../ui/input";
 import { Thumb } from "../kit/thumb";
 import { PickerGrid, PickerTile } from "../kit/picker";
 import { QtyStepper } from "../kit/stepper";
-import { EmptyState, FieldLabel, InlineError, Receipt } from "../kit/states";
+import { EmptyState, FieldLabel, InlineError } from "../kit/states";
+import { Receipt } from "../kit/receipt";
 import { PhotoField } from "../kit/photo-field";
+import { friendlyError } from "@/lib/action-result";
+import { useItemUsage, useRememberedText } from "../kit/use-memory";
+import { isAlreadySentError, useSubmissionId } from "../kit/submission-id";
 import { StockInput, StockModeSelect, manualRemaining, type StockMode } from "../kit/manual-stock";
 import { cn } from "../../lib/utils";
 
@@ -20,6 +25,8 @@ export type StockCartSubmit = (payload: {
   keterangan: string;
   rows: { id: string; quantity: number; currentStock: number }[];
   photoUrl?: string;
+  /** one id per entry — lets the server refuse a double-send/retry */
+  submissionId: string;
   /** only set in manual mode */
   stockMode?: StockMode;
 }) => Promise<{ message: string }>;
@@ -29,6 +36,7 @@ export type StockCartSubmit = (payload: {
  *  row shows the stock before → after so a bad withdraw is obvious *before*
  *  it's sent. The cart panel sticks while you scroll the picker. */
 export function StockCart({
+  scope,
   entities,
   noun,
   title,
@@ -43,6 +51,8 @@ export function StockCart({
   /** v1 "stok manual": members type their own stock instead of the app
    *  reading a central stock. `verb` is the past-tense action ("didepo"). */
   manual?: { verb: string };
+  /** names this cart for the "most used first" order + remembered Keterangan */
+  scope: string;
   entities: CartEntity[];
   /** what a row is called: "bahan" / "barang" */
   noun: string;
@@ -60,20 +70,32 @@ export function StockCart({
   const [stockMode, setStockMode] = useState<StockMode>("sesudah");
   const [photoUrl, setPhotoUrl] = useState("");
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
   const [error, setError] = useState("");
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const [lastSent, setLastSent] = useState<{ rows: Row[]; keterangan: string } | null>(null);
+  const sid = useSubmissionId();
+  const usage = useItemUsage(scope);
+  const remembered = useRememberedText(`${scope}:keterangan`);
+
+  // Start from the Keterangan used last time (if any).
+  useEffect(() => {
+    const saved = remembered.load();
+    if (saved) setKeterangan(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const byId = useMemo(() => new Map(entities.map((e) => [e._id, e])), [entities]);
   const cartIds = useMemo(() => new Set(cart.map((r) => r.id)), [cart]);
 
+  const ordered = useMemo(() => usage.sortByUsage(entities), [usage, entities]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return entities;
-    return entities.filter((e) => e.name.toLowerCase().includes(q));
-  }, [entities, query]);
+    if (!q) return ordered;
+    return ordered.filter((e) => e.name.toLowerCase().includes(q));
+  }, [ordered, query]);
 
   function toggle(entity: CartEntity) {
-    setSentMessage(null);
     setError("");
     setCart((c) => (c.some((r) => r.id === entity._id) ? c.filter((r) => r.id !== entity._id) : [...c, { id: entity._id, quantity: 1, currentStock: "" }]));
   }
@@ -90,6 +112,15 @@ export function StockCart({
   const hint =
     cart.length === 0 ? `Pilih ${noun} dulu` : needKeterangan ? "Isi keterangan dulu" : overdrawn ? "Ada stok yang bakal minus — cek lagi sebelum kirim" : "";
 
+  /** Refill the cart with what was just sent (stock typed by hand in manual
+   *  mode is cleared — it's different by now). */
+  function repeatLast() {
+    if (!lastSent) return;
+    setError("");
+    setCart(lastSent.rows.filter((r) => byId.has(r.id)).map((r) => ({ ...r, currentStock: "" })));
+    setKeterangan(lastSent.keterangan);
+  }
+
   function handleSubmit() {
     if (!canSubmit) return;
     setError("");
@@ -100,14 +131,22 @@ export function StockCart({
           keterangan: keterangan.trim() || defaultKeterangan,
           rows: cart.map((r) => ({ id: r.id, quantity: r.quantity || 1, currentStock: r.currentStock === "" ? 0 : r.currentStock })),
           photoUrl: photoUrl || undefined,
+          submissionId: sid.get(),
           stockMode: manual ? stockMode : undefined,
         });
         setSentMessage(result.message);
+        sid.renew();
+        router.refresh(); // fresh stock numbers for the other tabs
+        const sentKeterangan = keterangan.trim() || defaultKeterangan;
+        usage.record(cart.map((r) => r.id));
+        remembered.save(sentKeterangan === defaultKeterangan ? "" : sentKeterangan);
+        setLastSent({ rows: cart, keterangan: sentKeterangan });
         setCart([]);
-        setKeterangan(defaultKeterangan);
+        setKeterangan(sentKeterangan);
         setPhotoUrl("");
       } catch (err: any) {
-        setError(err?.message || "Gagal mencatat & mengirim webhook.");
+        if (isAlreadySentError(err)) sid.renew();
+        setError(friendlyError(err, "Gagal mencatat & mengirim webhook. Cek isian lalu coba lagi — kalau tetap gagal, kabari admin."));
       }
     });
   }
@@ -155,6 +194,11 @@ export function StockCart({
       </Card>
 
       <Card className="v2-sticky space-y-4 p-5 lg:col-span-3" id="v2-stock-cart">
+        <Receipt
+          message={sentMessage}
+          onDismiss={() => setSentMessage(null)}
+          onRepeat={lastSent ? repeatLast : undefined}
+        />
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-lg font-semibold">{title}</h3>
           <span className={cn("v2-tag", cart.length > 0 && "is-primary")}>
@@ -224,7 +268,6 @@ export function StockCart({
         </div>
 
         <InlineError>{error}</InlineError>
-        <Receipt message={sentMessage} />
       </Card>
     </div>
   );

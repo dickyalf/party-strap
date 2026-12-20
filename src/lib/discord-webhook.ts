@@ -1,3 +1,5 @@
+import { markWebhookPosted } from "@/lib/submission-guard";
+
 /** Posts straight to a Discord webhook URL — no bot/token needed. Used by
  *  every self-service Loker 8 / bahan webhook (each user's own URL) and the
  *  shared Loker 8 daily recap webhook alike.
@@ -28,4 +30,5 @@ export async function postToDiscordWebhook(webhookUrl: string, content: string, 
   if (!res.ok) {
     throw new Error(`Discord menolak webhook-nya (${res.status}). Cek URL webhook-nya masih valid.`);
   }
+  markWebhookPosted();
 }

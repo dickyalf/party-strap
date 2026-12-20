@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { recordV2MaterialDepositAndNotify, recordV2MaterialWithdrawAndNotify } from "@/app/actions/crafting-v2";
-import { recordV2DepositAndNotify } from "@/app/actions/loker8-v2";
+import { recordV2MaterialDepositResult, recordV2MaterialWithdrawResult } from "@/app/actions/crafting-v2";
+import { unwrap } from "@/lib/action-result";
+import { recordV2DepositResult } from "@/app/actions/loker8-v2";
 import { recordDepositAndNotify } from "@/app/actions/crafting";
 import { StockCart, type CartEntity } from "./stock-cart";
 
@@ -21,6 +22,7 @@ export function MaterialDepositFlow({ materials }: { materials: MaterialView[] }
   const entities = useMemo(() => materials.map(toEntity), [materials]);
   return (
     <StockCart
+      scope="mat-deposit"
       entities={entities}
       noun="bahan"
       title="Cart Deposit Bahan"
@@ -29,12 +31,13 @@ export function MaterialDepositFlow({ materials }: { materials: MaterialView[] }
       requireKeterangan={false}
       keteranganPlaceholder="Hasil Tambang"
       emptyText="Belum ada bahan."
-      submit={({ keterangan, rows, photoUrl }) =>
-        recordV2MaterialDepositAndNotify({
+      submit={async ({ keterangan, rows, photoUrl, submissionId }) =>
+        unwrap(await recordV2MaterialDepositResult({
           keterangan,
           items: rows.map((r) => ({ materialId: r.id, quantity: r.quantity })),
           photoUrl,
-        })
+          submissionId,
+        }))
       }
     />
   );
@@ -46,6 +49,7 @@ export function MaterialWithdrawFlow({ materials }: { materials: MaterialView[] 
   const entities = useMemo(() => materials.map(toEntity), [materials]);
   return (
     <StockCart
+      scope="mat-withdraw"
       entities={entities}
       noun="bahan"
       title="Cart Withdraw Bahan"
@@ -54,12 +58,13 @@ export function MaterialWithdrawFlow({ materials }: { materials: MaterialView[] 
       requireKeterangan
       keteranganPlaceholder="Misal: rusak, dipakai di luar crafting, dll"
       emptyText="Belum ada bahan."
-      submit={({ keterangan, rows, photoUrl }) =>
-        recordV2MaterialWithdrawAndNotify({
+      submit={async ({ keterangan, rows, photoUrl, submissionId }) =>
+        unwrap(await recordV2MaterialWithdrawResult({
           keterangan,
           items: rows.map((r) => ({ materialId: r.id, quantity: r.quantity })),
           photoUrl,
-        })
+          submissionId,
+        }))
       }
     />
   );
@@ -70,6 +75,7 @@ export function Loker8DepositFlow({ items }: { items: ItemView[] }) {
   const entities = useMemo(() => items.filter((i) => !i.isPersonal).map(toEntity), [items]);
   return (
     <StockCart
+      scope="l8-deposit"
       entities={entities}
       noun="barang"
       title="Cart Deposit"
@@ -78,12 +84,13 @@ export function Loker8DepositFlow({ items }: { items: ItemView[] }) {
       requireKeterangan={false}
       keteranganPlaceholder="RESTOK"
       emptyText="Belum ada resep crafting yang ditambahkan."
-      submit={({ keterangan, rows, photoUrl }) =>
-        recordV2DepositAndNotify({
+      submit={async ({ keterangan, rows, photoUrl, submissionId }) =>
+        unwrap(await recordV2DepositResult({
           keterangan,
           items: rows.map((r) => ({ itemId: r.id, quantity: r.quantity })),
           photoUrl,
-        })
+          submissionId,
+        }))
       }
     />
   );
@@ -95,6 +102,7 @@ export function Loker8ManualDepositFlow({ items }: { items: ItemView[] }) {
   const entities = useMemo(() => items.filter((i) => !i.isPersonal).map(toEntity), [items]);
   return (
     <StockCart
+      scope="l8-deposit-manual"
       entities={entities}
       noun="barang"
       title="Cart Deposit Loker 8"

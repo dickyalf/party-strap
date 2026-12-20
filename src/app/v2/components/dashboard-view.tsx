@@ -48,10 +48,10 @@ function quickActions(boaAccess: boolean): QuickAction[] {
   ];
   if (!boaAccess) return shared;
   return [
-    { href: "/v2/loker8/withdraw", label: "Withdraw", hint: "Barang keluar", icon: PackageMinus, tone: "coral" },
-    { href: "/v2/loker8/deposit", label: "Deposit", hint: "Barang masuk", icon: PackagePlus, tone: "mint" },
-    { href: "/v2/jualan/jual", label: "Jual", hint: "Ke pembeli", icon: ShoppingBag, tone: "lemon" },
-    { href: "/v2/crafting/craft", label: "Craft", hint: "Buat barang", icon: Hammer, tone: "sky" },
+    { href: "/v2/loker8?tab=withdraw", label: "Withdraw", hint: "Barang keluar", icon: PackageMinus, tone: "coral" },
+    { href: "/v2/loker8?tab=deposit", label: "Deposit", hint: "Barang masuk", icon: PackagePlus, tone: "mint" },
+    { href: "/v2/jualan?tab=jual", label: "Jual", hint: "Ke pembeli", icon: ShoppingBag, tone: "lemon" },
+    { href: "/v2/crafting?tab=craft", label: "Craft", hint: "Buat barang", icon: Hammer, tone: "sky" },
     ...shared,
   ];
 }
@@ -193,12 +193,12 @@ export default function DashboardView({
       <div className="grid gap-5 lg:grid-cols-2">
         {sales && (
           <Card className="p-4 sm:p-5">
-            <PanelHead title="Jualan 7 hari" aside={<span className="v2-chipline">Total <b>{rupiah(weekTotal)}</b></span>} href="/v2/jualan/laporan" linkLabel="Laporan" />
+            <PanelHead title="Jualan 7 hari" aside={<span className="v2-chipline">Total <b>{rupiah(weekTotal)}</b></span>} href="/v2/jualan?tab=laporan" linkLabel="Laporan" />
             <div className="v2-trend v2-spark" role="img" aria-label={`Jualan 7 hari terakhir, total ${rupiah(weekTotal)}`}>
               {sales.days.map((d) => (
                 <Link
                   key={d.dateKey}
-                  href="/v2/jualan/laporan"
+                  href="/v2/jualan?tab=laporan"
                   className="v2-trend-col v2-ring"
                   aria-current={d.dateKey === todayKey ? "date" : undefined}
                   data-today={d.dateKey === todayKey ? "1" : undefined}
@@ -267,7 +267,7 @@ export default function DashboardView({
 
         {boaAccess && (
           <Card className="p-4 sm:p-5">
-            <PanelHead title="Aktivitas terbaru" href="/v2/loker8/riwayat" linkLabel="Riwayat" />
+            <PanelHead title="Aktivitas terbaru" href="/v2/loker8?tab=riwayat" linkLabel="Riwayat" />
             {activity.length === 0 ? (
               <EmptyState icon={<Hourglass className="h-6 w-6" />}>Belum ada aktivitas tercatat.</EmptyState>
             ) : (

@@ -12,6 +12,8 @@ import { AppSetting } from "@/models/AppSetting";
 import { PartyStrapActivity } from "@/models/PartyStrapActivity";
 import { formatJakartaDateTime } from "@/lib/jakarta-time";
 import { postToDiscordWebhook } from "@/lib/discord-webhook";
+import { withSubmissionGuard } from "@/lib/submission-guard";
+import { catching } from "@/lib/action-result";
 import { isPartyStrapAdmin } from "@/lib/party-strap-auth";
 
 /** Deliberately duplicated from src/app/actions/crafting.ts rather than
@@ -38,6 +40,10 @@ const recordCraftSchema = z.object({
  *  the actual persisted value and applied atomically, and it goes to the
  *  ONE shared craftingV2WebhookUrl instead of the caller's own webhook. */
 export async function recordV2CraftAndNotify(input: unknown) {
+  return withSubmissionGuard(input, () => recordV2CraftAndNotifyInner(input));
+}
+
+async function recordV2CraftAndNotifyInner(input: unknown) {
   const session = await requireBoaOnly();
   const discordId = (session?.user as any)?.id;
   const data = recordCraftSchema.parse(input);
@@ -141,6 +147,10 @@ const materialDepositSchema = z.object({
  *  Pengaturan Admin, meant for fixing mistakes, not logging real deposits.
  *  Same centralized webhook + "Oleh" line as Craft. */
 export async function recordV2MaterialDepositAndNotify(input: unknown) {
+  return withSubmissionGuard(input, () => recordV2MaterialDepositAndNotifyInner(input));
+}
+
+async function recordV2MaterialDepositAndNotifyInner(input: unknown) {
   const session = await requireBoaOnly();
   const discordId = (session?.user as any)?.id;
   const data = materialDepositSchema.parse(input);
@@ -231,6 +241,10 @@ const materialWithdrawSchema = z.object({
  *  "Oleh" line, Keterangan required same as Deposit. Stock can go negative
  *  same as everywhere else in this app — no hard floor at zero. */
 export async function recordV2MaterialWithdrawAndNotify(input: unknown) {
+  return withSubmissionGuard(input, () => recordV2MaterialWithdrawAndNotifyInner(input));
+}
+
+async function recordV2MaterialWithdrawAndNotifyInner(input: unknown) {
   const session = await requireBoaOnly();
   const discordId = (session?.user as any)?.id;
   const data = materialWithdrawSchema.parse(input);
@@ -298,4 +312,22 @@ export async function recordV2MaterialWithdrawAndNotify(input: unknown) {
 
   revalidatePath("/crafting");
   return { message };
+}
+
+/** Same as recordV2CraftAndNotify, but a failure is RETURNED (not thrown) so its message
+ *  survives a production build — see lib/action-result.ts. Used by the v2 UI. */
+export async function recordV2CraftResult(input: unknown) {
+  return catching(() => recordV2CraftAndNotify(input));
+}
+
+/** Same as recordV2MaterialDepositAndNotify, but a failure is RETURNED (not thrown) so its message
+ *  survives a production build — see lib/action-result.ts. Used by the v2 UI. */
+export async function recordV2MaterialDepositResult(input: unknown) {
+  return catching(() => recordV2MaterialDepositAndNotify(input));
+}
+
+/** Same as recordV2MaterialWithdrawAndNotify, but a failure is RETURNED (not thrown) so its message
+ *  survives a production build — see lib/action-result.ts. Used by the v2 UI. */
+export async function recordV2MaterialWithdrawResult(input: unknown) {
+  return catching(() => recordV2MaterialWithdrawAndNotify(input));
 }

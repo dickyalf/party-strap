@@ -5,6 +5,7 @@ import path from "path";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isPartyStrapAdmin } from "@/lib/party-strap-auth";
+import { catching } from "@/lib/action-result";
 
 // Covers both admin-only uploads (recipe-manager.tsx's item/material images)
 // and BOA Only self-service uploads (the optional proof photo on Craft/
@@ -45,4 +46,10 @@ export async function uploadImage(formData: FormData): Promise<{ url: string }> 
   await writeFile(path.join(uploadDir, safeName), bytes);
 
   return { url: `/uploads/party-strap/${safeName}` };
+}
+
+/** Same as uploadImage, but a failure (too big, wrong type, ...) is RETURNED
+ *  so its message survives a production build — see lib/action-result.ts. */
+export async function uploadImageResult(formData: FormData) {
+  return catching(() => uploadImage(formData));
 }

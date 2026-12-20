@@ -156,7 +156,7 @@ function revalidateMemberPages() {
   revalidatePath("/v2/admin/nama-ganda");
   revalidatePath("/v2/admin/roles");
   revalidatePath("/v2/admin");
-  revalidatePath("/v2/jualan/jual");
+  revalidatePath("/v2/jualan");
   revalidatePath("/v2/jualan/registry");
   revalidatePath("/admin");
 }

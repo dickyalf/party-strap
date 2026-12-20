@@ -14,6 +14,8 @@ import { VestDistribution } from "@/models/VestDistribution";
 import { PartyStrapActivity } from "@/models/PartyStrapActivity";
 import { formatJakartaDateTime, vestWeekKey, vestWeekLabel } from "@/lib/jakarta-time";
 import { postToDiscordWebhook } from "@/lib/discord-webhook";
+import { withSubmissionGuard } from "@/lib/submission-guard";
+import { catching } from "@/lib/action-result";
 import { isPartyStrapAdmin } from "@/lib/party-strap-auth";
 import {
   FREE_VEST_NAME,
@@ -90,6 +92,10 @@ const depositSchema = z.object({
  *  hand every time: no "stok kamu" input, the "(remaining)" figure is
  *  computed from the actual persisted value and applied atomically. */
 export async function recordV2DepositAndNotify(input: unknown) {
+  return withSubmissionGuard(input, () => recordV2DepositAndNotifyInner(input));
+}
+
+async function recordV2DepositAndNotifyInner(input: unknown) {
   const session = await requireBoaOnly();
   const discordId = (session?.user as any)?.id;
   const data = depositSchema.parse(input);
@@ -207,6 +213,10 @@ const withdrawSchema = z.object({
  *  starting point is the running total after the groups before it), then
  *  the final total per item is applied as one atomic $inc. */
 export async function recordV2WithdrawAndNotify(input: unknown) {
+  return withSubmissionGuard(input, () => recordV2WithdrawAndNotifyInner(input));
+}
+
+async function recordV2WithdrawAndNotifyInner(input: unknown) {
   const session = await requireBoaOnly();
   const discordId = (session?.user as any)?.id;
   const data = withdrawSchema.parse(input);
@@ -521,4 +531,16 @@ export async function recordV2WithdrawAndNotify(input: unknown) {
 
   revalidatePath("/loker8");
   return { message };
+}
+
+/** Same as recordV2DepositAndNotify, but a failure is RETURNED (not thrown) so its message
+ *  survives a production build — see lib/action-result.ts. Used by the v2 UI. */
+export async function recordV2DepositResult(input: unknown) {
+  return catching(() => recordV2DepositAndNotify(input));
+}
+
+/** Same as recordV2WithdrawAndNotify, but a failure is RETURNED (not thrown) so its message
+ *  survives a production build — see lib/action-result.ts. Used by the v2 UI. */
+export async function recordV2WithdrawResult(input: unknown) {
+  return catching(() => recordV2WithdrawAndNotify(input));
 }

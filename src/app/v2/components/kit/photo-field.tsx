@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
-import { uploadImage } from "@/app/actions/upload";
+import { uploadImageResult } from "@/app/actions/upload";
+import { friendlyError, unwrap } from "@/lib/action-result";
 import { Button } from "../ui/button";
 import { FieldLabel, InlineError } from "./states";
 
@@ -93,10 +94,10 @@ export function PhotoField({
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const result = await uploadImage(formData);
+      const result = unwrap(await uploadImageResult(formData));
       onChange(result.url);
     } catch (err: any) {
-      setError(err?.message || "Gagal upload gambar.");
+      setError(friendlyError(err, "Gagal upload gambar. Pastikan file gambar (PNG/JPG/WEBP/GIF) dan maksimal 5MB."));
     } finally {
       setUploading(false);
     }

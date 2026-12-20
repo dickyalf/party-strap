@@ -36,21 +36,6 @@ export function Alert({
   );
 }
 
-/** Success state after a submit: either the webhook message that was sent,
- *  or a plain note when nothing went to Discord. */
-export function Receipt({ message, note }: { message?: string | null; note?: string }) {
-  if (!message && !note) return null;
-  return (
-    <div className="v2-alert is-ok v2-receipt">
-      <CheckCircle2 className="v2-pop mt-0.5 h-5 w-5 shrink-0 text-[var(--v2-up)]" />
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-bold">{message ? "Terkirim ke webhook" : note}</p>
-        {message && <pre>{message}</pre>}
-      </div>
-    </div>
-  );
-}
-
 export function FieldLabel({ children }: { children: React.ReactNode }) {
   return <p className="v2-label mb-1.5">{children}</p>;
 }

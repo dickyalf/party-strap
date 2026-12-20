@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowRight, Check, Package, Plus, Search, Send, Shirt, Trash2 } from "lucide-react";
-import { recordV2WithdrawAndNotify } from "@/app/actions/loker8-v2";
+import { recordV2WithdrawResult } from "@/app/actions/loker8-v2";
+import { friendlyError, unwrap } from "@/lib/action-result";
 import { recordWithdrawAndNotify } from "@/app/actions/crafting";
 import { Card } from "../ui/card";
 import { Button } from "../ui/button";
@@ -13,7 +15,9 @@ import { QtyStepper } from "../kit/stepper";
 import { SerialInputs } from "../kit/serials";
 import { NamePicker } from "../kit/name-picker";
 import { StockInput, StockModeSelect, manualRemaining, type StockMode } from "../kit/manual-stock";
-import { Alert, EmptyState, InlineError, Receipt } from "../kit/states";
+import { Alert, EmptyState, InlineError } from "../kit/states";
+import { Receipt } from "../kit/receipt";
+import { isAlreadySentError, useSubmissionId } from "../kit/submission-id";
 import { cn } from "../../lib/utils";
 
 type ItemView = {
@@ -86,9 +90,11 @@ export default function SellFlow({
   const [activeGroupId, setActiveGroupId] = useState(0);
   const [stockMode, setStockMode] = useState<StockMode>("sesudah");
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
   const [error, setError] = useState("");
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const [sentButNoMessage, setSentButNoMessage] = useState(false);
+  const sid = useSubmissionId();
 
   const itemById = useMemo(() => new Map(items.map((item) => [item._id, item])), [items]);
   const cartIds = useMemo(() => new Set(groups.flatMap((g) => g.items.map((i) => i.itemId))), [groups]);
@@ -158,11 +164,23 @@ export default function SellFlow({
     setActiveGroupId(id);
   }
 
+  /** Back to one empty group — and make THAT group the active one. Without
+   *  re-activating, `activeGroupId` kept pointing at the old (deleted) group
+   *  so clicking items did nothing until a page refresh. */
+  function resetGroups() {
+    const id = nextGroupId.current++;
+    setGroups([newGroup(id)]);
+    setActiveGroupId(id);
+  }
+
   function removeGroup(id: number) {
-    setGroups((g) => {
-      const next = g.filter((group) => group.id !== id);
-      return next.length > 0 ? next : [newGroup(nextGroupId.current++)];
-    });
+    const next = groups.filter((group) => group.id !== id);
+    if (next.length === 0) {
+      resetGroups();
+      return;
+    }
+    setGroups(next);
+    if (id === activeGroupId) setActiveGroupId(next[next.length - 1].id);
   }
 
   function patchGroup(id: number, patch: Partial<Group>) {
@@ -170,8 +188,6 @@ export default function SellFlow({
   }
 
   function addItemToActiveGroup(item: ItemView) {
-    setSentMessage(null);
-    setSentButNoMessage(false);
     setError("");
     const quantity = item.name === FREE_VEST_NAME ? vestWithdrawQuantity : 1;
     setGroups((g) =>
@@ -290,7 +306,8 @@ export default function SellFlow({
                 })),
               })),
             })
-          : await recordV2WithdrawAndNotify({
+          : unwrap(await recordV2WithdrawResult({
+              submissionId: sid.get(),
               groups: groups.map((g) => ({
                 reason: { type: "dibeli" as const, name: g.buyerName.trim() },
                 items: g.items.map((i) => ({
@@ -300,15 +317,18 @@ export default function SellFlow({
                   isVestExtend: i.isExtend,
                 })),
               })),
-            });
+            }));
         if (result.message) {
           setSentMessage(result.message);
         } else {
           setSentButNoMessage(true);
         }
-        setGroups([newGroup(nextGroupId.current++)]);
+        sid.renew();
+        resetGroups();
+        router.refresh(); // fresh stock numbers + claimed-vest list
       } catch (err: any) {
-        setError(err?.message || "Gagal mencatat & mengirim webhook.");
+        if (isAlreadySentError(err)) sid.renew();
+        setError(friendlyError(err, "Gagal mencatat & mengirim webhook. Cek isian lalu coba lagi — kalau tetap gagal, kabari admin."));
       }
     });
   }
@@ -381,6 +401,14 @@ export default function SellFlow({
       </div>
 
       <div className="space-y-4 lg:col-span-3">
+        <Receipt
+          message={sentMessage}
+          note={sentButNoMessage ? "Berhasil — jualan tercatat, tidak ada pesan dikirim ke Discord karena cuma Vest Biru (barang pribadi)." : undefined}
+          onDismiss={() => {
+            setSentMessage(null);
+            setSentButNoMessage(false);
+          }}
+        />
         {manual && (
           <Card className="p-4">
             <StockModeSelect value={stockMode} onChange={setStockMode} verb="ditarik" extra="Berlaku untuk semua pembeli." />
@@ -520,8 +548,6 @@ export default function SellFlow({
           </Button>
           {hint && <p className="v2-muted-fg text-center text-xs">{hint}</p>}
           <InlineError>{error}</InlineError>
-          {sentButNoMessage && <Receipt note="Jualan tercatat — tidak ada pesan dikirim ke Discord karena cuma Vest Biru (barang pribadi)." />}
-          <Receipt message={sentMessage} />
         </Card>
       </div>
     </div>

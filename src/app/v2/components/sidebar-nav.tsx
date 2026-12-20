@@ -9,6 +9,12 @@ export type NavLeaf = {
   icon?: Icon;
   /** Extra pathnames (exact match) that also count as being on this entry. */
   alsoActiveOn?: string[];
+  /** Only the exact pathname counts (not sub-paths) — for a page whose
+   *  sub-routes are separate nav entries of their own. */
+  exact?: boolean;
+  /** Tabs living inside this page — not shown in the navbar, but listed as
+   *  their own entries in the command palette (Ctrl/Cmd+K). */
+  tabs?: { href: string; label: string }[];
 };
 export type NavGroup = {
   type: "group";
@@ -28,11 +34,11 @@ export type NavArgs = { showCrafting: boolean; canManage: boolean; craftingVersi
 /** TOP NAVBAR — the app's working sections. A `group` entry opens a dropdown
  *  of its `items`; a `link` goes straight to its page.
  *
- *  Crafting · Bahan ▾ · Loker 8 ▾ · Jualan ▾ · Registry Senjata ·
- *  Vest Terjual · Stok Loker 8
+ *  Crafting · Loker 8 · Jualan · Registry Senjata · Vest Terjual ·
+ *  Stok Loker 8
  *
- *  Beranda is the brand logo (top-left), not a tab: at laptop widths the
- *  pill row has room for exactly these seven, and one more clips the last. */
+ *  Beranda is the brand logo (top-left), not a tab. Crafting, Loker 8 and Jualan
+ *  are single pages with their own in-page tabs. */
 export function buildNavItems({ showCrafting, craftingVersion }: NavArgs): NavEntry[] {
   if (!showCrafting) {
     return [
@@ -43,38 +49,42 @@ export function buildNavItems({ showCrafting, craftingVersion }: NavArgs): NavEn
 
   return [
     // The calculator / recipe page lights this tab up, as it did when it was the home page.
-    { type: "link", href: "/v2/crafting/craft", label: "Crafting", alsoActiveOn: ["/v2/kalkulator"] },
+    // Craft / Deposit Bahan / Withdraw Bahan / Riwayat are tabs INSIDE this one page.
     {
-      type: "group",
-      base: "/v2/crafting",
-      label: "Bahan",
-      items: [
+      type: "link",
+      href: "/v2/crafting",
+      label: "Crafting",
+      alsoActiveOn: ["/v2/kalkulator"],
+      tabs: [
+        { href: "/v2/crafting?tab=craft", label: "Craft" },
         ...(craftingVersion === "v2"
           ? [
-              { href: "/v2/crafting/deposit", label: "Deposit Bahan" },
-              { href: "/v2/crafting/withdraw", label: "Withdraw Bahan" },
+              { href: "/v2/crafting?tab=deposit", label: "Deposit Bahan" },
+              { href: "/v2/crafting?tab=withdraw", label: "Withdraw Bahan" },
             ]
           : []),
-        { href: "/v2/crafting/riwayat", label: "Riwayat" },
+        { href: "/v2/crafting?tab=riwayat", label: "Riwayat Crafting" },
       ],
     },
     {
-      type: "group",
-      base: "/v2/loker8",
+      type: "link",
+      href: "/v2/loker8",
       label: "Loker 8",
-      items: [
-        { href: "/v2/loker8/deposit", label: "Deposit" },
-        { href: "/v2/loker8/withdraw", label: "Withdraw" },
-        { href: "/v2/loker8/riwayat", label: "Riwayat" },
+      tabs: [
+        { href: "/v2/loker8?tab=deposit", label: "Deposit" },
+        { href: "/v2/loker8?tab=withdraw", label: "Withdraw" },
+        { href: "/v2/loker8?tab=riwayat", label: "Riwayat Loker 8" },
       ],
     },
     {
-      type: "group",
-      base: "/v2/jualan",
+      type: "link",
+      href: "/v2/jualan",
       label: "Jualan",
-      items: [
-        { href: "/v2/jualan/jual", label: "Jual ke Pembeli" },
-        { href: "/v2/jualan/laporan", label: "Laporan Jualan" },
+      // /v2/jualan/registry and /vest-terjual are their own nav entries
+      exact: true,
+      tabs: [
+        { href: "/v2/jualan?tab=jual", label: "Jual ke Pembeli" },
+        { href: "/v2/jualan?tab=laporan", label: "Laporan Jualan" },
       ],
     },
     { type: "link", href: "/v2/jualan/registry", label: "Registry Senjata" },
@@ -114,7 +124,7 @@ export function buildSideItems({ canManage }: NavArgs): NavEntry[] {
  *  are separate top-level entries and must not light up Jualan too. */
 export function entryIsActive(entry: NavEntry, pathname: string): boolean {
   const hit = (href: string) => (href === "/v2" ? pathname === "/v2" : pathname === href || pathname.startsWith(`${href}/`));
-  if (entry.type === "link") return hit(entry.href) || !!entry.alsoActiveOn?.includes(pathname);
+  if (entry.type === "link") return (entry.exact ? pathname === entry.href : hit(entry.href)) || !!entry.alsoActiveOn?.includes(pathname);
   return pathname === entry.base || entry.items.some((it) => hit(it.href));
 }
 

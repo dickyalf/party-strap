@@ -6,7 +6,7 @@ import { Skeleton } from "./components/ui/skeleton";
  *  The shell (navbar/dock) stays put — only the page area swaps. */
 export default function V2Loading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Memuat halaman">
+    <div className="space-y-6" data-v2-loading="" aria-busy="true" aria-label="Memuat halaman">
       <div className="space-y-3">
         <Skeleton className="h-8 w-48 !rounded-xl" />
         <Skeleton className="h-4 w-80 max-w-full" />

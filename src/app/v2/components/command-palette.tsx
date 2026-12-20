@@ -1,5 +1,6 @@
 "use client";
 
+import { startNavProgress } from "./nav-progress";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -183,6 +184,7 @@ export default function CommandPalette({ navArgs, canSearchRegistry }: { navArgs
   const go = useCallback(
     (href: string) => {
       setOpen(false);
+      startNavProgress();
       router.push(href);
     },
     [router],

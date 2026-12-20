@@ -10,6 +10,7 @@ import MeshBackground from "./components/mesh-background";
 import Dock from "./components/dock";
 import Topbar from "./components/topbar";
 import CommandPalette from "./components/command-palette";
+import NavProgress from "./components/nav-progress";
 
 import "./v2.css";
 
@@ -38,6 +39,7 @@ export default async function V2Layout({ children }: { children: React.ReactNode
     <V2ThemeProvider>
       <div className={`v2-root v2-bg ${firaSans.variable} ${firaCode.variable} ${urbanist.variable} min-h-screen`}>
         <MeshBackground />
+        <NavProgress />
         <div className="flex min-h-screen flex-col">
           <Topbar navArgs={navArgs} userName={session.user?.name ?? "Party Strap"} userImage={session.user?.image} roleLabel={roleLabel} />
           <main className="min-w-0 flex-1 px-4 pb-28 sm:px-6 lg:pb-10 lg:pr-8 lg:pl-[104px]">
